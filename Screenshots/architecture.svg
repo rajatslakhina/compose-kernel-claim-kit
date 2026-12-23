@@ -15,7 +15,7 @@
 <text x="342" y="155" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">&#160;&#160;only&#160;sentences&#160;naming&#160;Docker</text>
 <text x="342" y="172" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">Compose&#160;v1&#160;/&#160;Podman&#160;/&#160;rootless:&#160;silent</text>
 <rect x="700" y="60" width="460" height="130" rx="8" fill="#3b2f5e" stroke="#30363d"/>
-<text x="712" y="82" fill="#ffffff" font-family="Helvetica,Arial,sans-serif" font-size="15" font-weight="bold">Measured:&#160;Compose&#160;2.32.4,&#160;Engine&#160;27.4&#160;(87&#160;cases)</text>
+<text x="712" y="82" fill="#ffffff" font-family="Helvetica,Arial,sans-serif" font-size="15" font-weight="bold">Measured:&#160;Compose&#160;2.32.4,&#160;Engine&#160;27.4&#160;(92&#160;cases)</text>
 <text x="712" y="104" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">config&#160;--format&#160;json,&#160;then&#160;create&#160;/&#160;up&#160;-d</text>
 <text x="712" y="121" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">a&#160;probe&#160;in&#160;the&#160;container:&#160;/proc/self/limits,</text>
 <text x="712" y="138" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">&#160;&#160;/proc/sys,&#160;/dev/shm,&#160;forks,&#160;ulimit&#160;changes</text>
@@ -30,7 +30,7 @@
 <rect x="600" y="250" width="560" height="150" rx="8" fill="#14532d" stroke="#30363d"/>
 <text x="612" y="272" fill="#ffffff" font-family="Helvetica,Arial,sans-serif" font-size="15" font-weight="bold">The&#160;answer's&#160;own&#160;compose&#160;file</text>
 <text x="612" y="294" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">soft&#160;or&#160;hard&#160;missing,&#160;soft&#160;above&#160;hard</text>
-<text x="612" y="311" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">nofile:&#160;-1,&#160;nofile&#160;above&#160;fs.nr_open,&#160;unknown&#160;name</text>
+<text x="612" y="311" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">nofile:&#160;-1,&#160;an&#160;unknown&#160;ulimit&#160;name</text>
 <text x="612" y="328" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">ulimits&#160;as&#160;a&#160;list,&#160;ulimit:&#160;/&#160;sysctl:&#160;/&#160;shm-size:</text>
 <text x="612" y="345" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">vm.*&#160;/&#160;fs.*&#160;/&#160;kernel.pid_max&#160;under&#160;sysctls</text>
 <text x="612" y="362" fill="#c9d1d9" font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="12">net.*&#160;with&#160;network_mode:&#160;host,&#160;ip_forward:&#160;true</text>
