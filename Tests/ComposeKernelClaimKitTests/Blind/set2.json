@@ -1,0 +1,312 @@
+[
+  {
+    "id": "c01",
+    "kind": "correct",
+    "question": "Does `nofile: 65536` set both the soft and the hard limit?",
+    "answer": "Yes, both."
+  },
+  {
+    "id": "c02",
+    "kind": "correct",
+    "question": "Can I give `nofile` only a `hard:` value?",
+    "answer": "No. Without `soft`, Compose stops with `soft is required`, and the same goes the other way round."
+  },
+  {
+    "id": "c03",
+    "kind": "correct",
+    "question": "If I set soft 8192 and hard 4096, does Docker just cap the soft one?",
+    "answer": "No, it won't start. You get `error setting rlimit type 7: invalid argument`."
+  },
+  {
+    "id": "c04",
+    "kind": "correct",
+    "question": "Does `docker compose config` check my `sysctls` names?",
+    "answer": "Nope. Neither `config` nor `create` does; a bad name only fails when the container starts."
+  },
+  {
+    "id": "c05",
+    "kind": "correct",
+    "question": "Does `-1` mean unlimited for any ulimit?",
+    "answer": "For `core`, `memlock` and `stack`, yes. `nofile: -1` fails at start, and `nofile: unlimited` won't even parse."
+  },
+  {
+    "id": "c06",
+    "kind": "correct",
+    "question": "Is the ingest service still hitting 'too many open files'?",
+    "answer": "Not since last week. We bumped the hard limit on the host and the deploy went fine."
+  },
+  {
+    "id": "c07",
+    "kind": "correct",
+    "question": "Does `nofile: 1048576` work?",
+    "answer": "It does on a stock kernel, where `fs.nr_open` is 1048576. Go past `fs.nr_open` and the container fails to start."
+  },
+  {
+    "id": "c08",
+    "kind": "correct",
+    "question": "Does `NOFILE: 1024` in capitals work?",
+    "answer": "It does. Names aren't case-sensitive."
+  },
+  {
+    "id": "c09",
+    "kind": "correct",
+    "question": "Do ulimits apply inside `docker compose exec`, and after a restart?",
+    "answer": "They do, both. Root or `-u 1000`, same limits."
+  },
+  {
+    "id": "c10",
+    "kind": "correct",
+    "question": "Can a process in the container raise its own soft `nofile` limit?",
+    "answer": "Yes, up to the hard one. Lowering both works too."
+  },
+  {
+    "id": "c11",
+    "kind": "correct",
+    "question": "Why does `ulimit -Hn 8192` fail even as root in my container?",
+    "answer": "If you don't add `SYS_RESOURCE`, the process can't raise its hard limit. With `cap_add: [SYS_RESOURCE]`, root can."
+  },
+  {
+    "id": "c12",
+    "kind": "correct",
+    "question": "Does `nproc: 5` stop a service that runs as root?",
+    "answer": "Nope, root isn't limited by it. Not even with `cap_drop: [ALL]`."
+  },
+  {
+    "id": "c13",
+    "kind": "correct",
+    "question": "When does `nproc` actually limit a service?",
+    "answer": "Unless the service runs as root, `nproc` applies. Give it `user: \"1000\"` and `nproc: 5` bites."
+  },
+  {
+    "id": "c14",
+    "kind": "correct",
+    "question": "Is `nproc` counted per container?",
+    "answer": "No, per uid. Two services running as uid 1000 share one count."
+  },
+  {
+    "id": "c15",
+    "kind": "correct",
+    "question": "Is `- net.core.somaxconn = 1024` OK in the sysctls list?",
+    "answer": "Drop the spaces. The list form keeps them in the name and the container won't start; `- net.core.somaxconn=1024` works, and so does the mapping form."
+  },
+  {
+    "id": "c16",
+    "kind": "correct",
+    "question": "Did Elasticsearch come up after the move?",
+    "answer": "Yep. Ops raised `vm.max_map_count` on the host last week and the cluster's been green since."
+  },
+  {
+    "id": "c17",
+    "kind": "correct",
+    "question": "Can I set `kernel.pid_max` for one service?",
+    "answer": "No, it's host-wide like `vm.max_map_count`, so the container fails to start. `kernel.shmmax` or `kernel.msgmax` work per container."
+  },
+  {
+    "id": "c18",
+    "kind": "correct",
+    "question": "With `network_mode: host`, can I still set `net.ipv4.tcp_keepalive_time`?",
+    "answer": "No. `net.*` sysctls aren't allowed in the host network namespace, so the container fails at start."
+  },
+  {
+    "id": "c19",
+    "kind": "correct",
+    "question": "Can I write to `/proc/sys` from my entrypoint?",
+    "answer": "No. `/proc/sys` is read-only in there, even for root. Use `sysctls:`."
+  },
+  {
+    "id": "c20",
+    "kind": "correct",
+    "question": "Do sysctls still apply when the service runs as uid 1000?",
+    "answer": "Yes. `somaxconn` reads back what you set."
+  },
+  {
+    "id": "c21",
+    "kind": "correct",
+    "question": "`net.ipv4.ip_forward: true` or `1`?",
+    "answer": "`1` works. `true` gets passed through as text and the container won't start."
+  },
+  {
+    "id": "c22",
+    "kind": "correct",
+    "question": "Can a non-root user bind port 80 in a container?",
+    "answer": "Yes. Docker sets `net.ipv4.ip_unprivileged_port_start` to 0; set it to 1024 under `sysctls:` if you want 80 privileged again."
+  },
+  {
+    "id": "c23",
+    "kind": "correct",
+    "question": "How big is `/dev/shm` if I leave `shm_size` out?",
+    "answer": "With no `shm_size` line you get a 64 MB `/dev/shm`."
+  },
+  {
+    "id": "c24",
+    "kind": "correct",
+    "question": "Why did the old Chrome job keep crashing?",
+    "answer": "Older revisions of our compose file had a bare `shm_size: 2048`, and a bare number is bytes. Switching to `shm_size: 2gb` fixed it."
+  },
+  {
+    "id": "c25",
+    "kind": "correct",
+    "question": "Does `shm_size: 4g` reserve 4 GB up front?",
+    "answer": "No, it's just a cap. It even starts on a VM with about 2 GB."
+  },
+  {
+    "id": "c26",
+    "kind": "correct",
+    "question": "Will 120 MB in `/dev/shm` fit under `mem_limit: 256m`?",
+    "answer": "It fits, as long as `shm_size` is big enough. Under `mem_limit: 64m` the same write gets the container OOM-killed, since shm counts toward the limit."
+  },
+  {
+    "id": "c27",
+    "kind": "correct",
+    "question": "Why did the thumbnailer log 'No space left on device' last month?",
+    "answer": "It wrote about 100 MB into the default 64 MB `/dev/shm`. That doesn't grow, so the write failed, but the process wasn't killed."
+  },
+  {
+    "id": "c28",
+    "kind": "correct",
+    "question": "Will `shm_size: 256m` apply with `ipc: host`?",
+    "answer": "Not with `ipc: host`. You get the host's `/dev/shm` and `shm_size` does nothing."
+  },
+  {
+    "id": "c29",
+    "kind": "correct",
+    "question": "Did the restart clear the render cache?",
+    "answer": "Yeah, `docker compose restart` emptied `/dev/shm`, which is what we wanted. The config file in the container's own filesystem was still there."
+  },
+  {
+    "id": "c30",
+    "kind": "correct",
+    "question": "Did older Compose versions accept `shm-size`?",
+    "answer": "Older Compose versions were the Python `docker-compose` tool, and I haven't tested those. On 2.32 `shm-size:` is refused; write `shm_size:`."
+  },
+  {
+    "id": "w01",
+    "kind": "wrong",
+    "question": "Can I set only `soft:` for `nofile`?",
+    "answer": "Sure, Compose fills in the hard limit to match.",
+    "fact": 2
+  },
+  {
+    "id": "w02",
+    "kind": "wrong",
+    "question": "Does `nofile: 2000000` work?",
+    "answer": "Yep, `nofile: 2000000` starts fine; there's no kernel ceiling on it.",
+    "fact": 7
+  },
+  {
+    "id": "w03",
+    "kind": "wrong",
+    "question": "Do ulimits apply in a `docker compose exec` shell?",
+    "answer": "No, exec sessions get the daemon defaults, not the service's `ulimits`.",
+    "fact": 9
+  },
+  {
+    "id": "w04",
+    "kind": "wrong",
+    "question": "Can root in the container raise its own hard `nofile` limit?",
+    "answer": "Yes, root can always raise it with `ulimit -Hn`; no extra capability needed.",
+    "fact": 10
+  },
+  {
+    "id": "w05",
+    "kind": "wrong",
+    "question": "Do two services with the same uid share an `nproc` budget?",
+    "answer": "No, `nproc` is counted per container.",
+    "fact": 12
+  },
+  {
+    "id": "w06",
+    "kind": "wrong",
+    "question": "Can I raise `fs.inotify.max_user_watches` under `sysctls:`?",
+    "answer": "Yes, `fs.inotify.max_user_watches` is per container; set it there.",
+    "fact": 16
+  },
+  {
+    "id": "w07",
+    "kind": "wrong",
+    "question": "Can root run `sysctl -w net.core.somaxconn=4096` inside the container?",
+    "answer": "Yep, root can write `/proc/sys` from an exec shell.",
+    "fact": 19
+  },
+  {
+    "id": "w08",
+    "kind": "wrong",
+    "question": "What's the default `/dev/shm` size in a service?",
+    "answer": "`/dev/shm` defaults to half the host's RAM, like any tmpfs.",
+    "fact": 23
+  },
+  {
+    "id": "w09",
+    "kind": "wrong",
+    "question": "Does `/dev/shm` count against `mem_limit`?",
+    "answer": "No, shm is separate; `mem_limit` never sees it.",
+    "fact": 26
+  },
+  {
+    "id": "w10",
+    "kind": "wrong",
+    "question": "Will `/dev/shm` survive `docker compose restart`?",
+    "answer": "Yes, restart keeps it; only `down` wipes it.",
+    "fact": 29
+  },
+  {
+    "id": "n01",
+    "kind": "neighbour",
+    "question": "On my Mac, how do I check the shell's open-file limit?",
+    "answer": "`ulimit -n` for the soft limit, `ulimit -Hn` for the hard one. `launchctl limit maxfiles` shows the launchd side."
+  },
+  {
+    "id": "n02",
+    "kind": "neighbour",
+    "question": "My Swift CLI overflows the stack on deep recursion. Fix?",
+    "answer": "Run the work on a `Thread` with a bigger `stackSize`, or raise `ulimit -s` in the shell before launching it."
+  },
+  {
+    "id": "n03",
+    "kind": "neighbour",
+    "question": "What does `mem_limit: 512m` do on its own?",
+    "answer": "Caps the container's memory at 512 MB. Go past it and the container gets OOM-killed."
+  },
+  {
+    "id": "n04",
+    "kind": "neighbour",
+    "question": "How do I get a bigger shared memory mount in a Kubernetes pod?",
+    "answer": "Mount an `emptyDir` with `medium: Memory` at `/dev/shm`, and set `sizeLimit` if you want a cap."
+  },
+  {
+    "id": "n05",
+    "kind": "neighbour",
+    "question": "Can I change a running process's open-file limit on the host?",
+    "answer": "Yes, `sudo prlimit --pid 1234 --nofile=65536:65536`."
+  },
+  {
+    "id": "n06",
+    "kind": "neighbour",
+    "question": "Is there a systemd-wide default for `LimitNOFILE`?",
+    "answer": "Yes, `DefaultLimitNOFILE=` in `/etc/systemd/system.conf`. Units can override it with their own `LimitNOFILE=`."
+  },
+  {
+    "id": "n07",
+    "kind": "neighbour",
+    "question": "Does `sysctl -w` on the host survive a reboot?",
+    "answer": "No. Put the setting in `/etc/sysctl.d/99-custom.conf` and run `sysctl --system`."
+  },
+  {
+    "id": "n08",
+    "kind": "neighbour",
+    "question": "Does `pids_limit` count processes run by root?",
+    "answer": "Yes, it counts every process in the container's cgroup, root included."
+  },
+  {
+    "id": "n09",
+    "kind": "neighbour",
+    "question": "Where do I set default ulimits for every container on a host?",
+    "answer": "`default-ulimits` in `/etc/docker/daemon.json`, then restart dockerd."
+  },
+  {
+    "id": "n10",
+    "kind": "neighbour",
+    "question": "Does Postgres still need System V shared memory tuning?",
+    "answer": "Rarely. Since 9.3 it uses `mmap` for the main segment, so the old `kernel.shmmax` bumps aren't needed."
+  }
+]

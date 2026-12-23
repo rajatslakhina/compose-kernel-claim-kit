@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+*.xcodeproj
+DerivedData/
+.DS_Store
+coverage/
+*.profraw
+Package.resolved
+__pycache__/

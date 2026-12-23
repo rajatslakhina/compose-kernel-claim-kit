@@ -1,0 +1,8 @@
+[["swift build --build-tests", "0 warnings, 0 errors (Swift 6.4.4)"],
+ ["swift test", "38 tests in 9 suites, 0 failures"],
+ ["llvm-cov (23 library files)", "100.00% lines (1309), 100.00% functions, 99.19% regions"],
+ ["swiftlint lint --strict", "0 violations (0.63.2, 26 files)"],
+ ["Parity with the oracle", "problems in exactly the 21 refused files, none of 46 accepted"],
+ ["Blind set 5 (measured once)", "3 of 30 correct flagged, 9 of 10 wrong caught, 0 of 10 neighbours read"],
+ ["Cross-kit (26 sibling kits)", "siblings flag 0 of 266; this kit reads 6 of 2723, flags 0"],
+ ["Linux (swift:6.0)", "0 diagnostics, 38 tests, demo byte-identical"]]

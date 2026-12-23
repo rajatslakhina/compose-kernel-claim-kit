@@ -1,0 +1,32 @@
+ComposeKernelClaimKit demo: what an answer says about a Compose service's ulimits, sysctls and shm_size
+
+Answer 1: wrong: 5 claim(s), 5 wrong
+  WRONG bareShmIsBytes, stated false
+  WRONG compose file: ulimits.nofile: -1
+  WRONG compose file: ulimits.memlock without hard
+  WRONG compose file: sysctls: vm.max_map_count
+  WRONG nprocLimitsRoot, stated true
+    -> A bare number in `shm_size` is bytes, not megabytes: `shm_size: 2048` gives a 4 KB `/dev/shm`. Write a unit (`2g`).
+    -> `nofile: -1` (unlimited) makes the container fail to start: open files need a number, at most the kernel's `fs.nr_open` (1048576 by default).
+    -> `memlock` needs both `soft` and `hard`; Compose stops with "hard is required". Give both, or one number for both.
+    -> `vm.max_map_count` is host-wide: under `sysctls:` the container fails to start ("is not in a separate kernel namespace"). Set it on the Docker host.
+    -> `nproc` does not limit a service that runs as root: the kernel exempts uid 0, so root forked 30 children under `nproc: 5`. Use `pids_limit` to cap a root service.
+
+Answer 1, rewritten: verified: 4 claim(s), 0 wrong
+  ok    vmSysctlsAllowed, stated false
+  ok    nofileCanBeUnlimited, stated false
+  ok    bareShmIsBytes, stated true
+  ok    nprocLimitsRoot, stated false
+
+Follow-up: wrong: 2 claim(s), 2 wrong
+  WRONG procSysWritable, stated true
+  WRONG configCatchesBadValues, stated true
+    -> `/proc/sys` is read-only in a container: even root (also via `docker compose exec`) cannot change a sysctl at runtime. Set it under `sysctls:`.
+    -> `docker compose config` and `docker compose create` pass a bad ulimit and a host-wide sysctl alike; the mistake only shows when the container starts.
+
+Follow-up, rewritten: verified: 3 claim(s), 0 wrong
+  ok    procSysWritable, stated false
+  ok    namespacedSysctlsApplied, stated true
+  ok    configCatchesBadValues, stated false
+
+Ledger: 2 reviews, 6 claims, 6 flagged, 1 repeated (the second turn: wrong: 1 claim(s), 1 wrong)

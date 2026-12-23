@@ -1,0 +1,312 @@
+[
+  {
+    "id": "c01",
+    "kind": "correct",
+    "question": "I'm running Elasticsearch in Compose with bootstrap.memory_lock=true. It complains about memory locking and about vm.max_map_count. How do I fix both?",
+    "answer": "Those are two different kinds of setting, and only one of them belongs in the Compose file.\n\nFor memory locking, give the service an unlimited `memlock` limit. For `memlock`, `-1` means unlimited, so the container sees `unlimited` as both its soft and hard limit:\n\n```yaml\nservices:\n  es:\n    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0\n    environment:\n      - bootstrap.memory_lock=true\n      - discovery.type=single-node\n    ulimits:\n      memlock:\n        soft: -1\n        hard: -1\n      nofile: 65536\n```\n\nThe single number on `nofile` sets the soft and the hard limit together, which is what Elasticsearch's file descriptor check wants.\n\n`vm.max_map_count` is a different story. Don't add it under `sysctls:`: it has no per-container copy, and the container refuses to start with `sysctl \"vm.max_map_count\" is not in a separate kernel namespace`. Raise it on the Docker host instead (with colima or Docker Desktop, that means the Linux VM), because it is a host-wide setting."
+  },
+  {
+    "id": "c02",
+    "kind": "correct",
+    "question": "Redis logs two warnings at startup: the TCP backlog of 511 cannot be enforced because somaxconn is 128, and overcommit_memory is set to 0. Can I fix both from docker-compose.yml?",
+    "answer": "One of them, yes. `net.core.somaxconn` lives in the container's own network namespace, so Compose can set it for the Redis service alone:\n\n```yaml\nservices:\n  redis:\n    image: redis:7\n    command: redis-server --tcp-backlog 1024\n    sysctls:\n      net.core.somaxconn: 1024\n```\n\nLeave `vm.overcommit_memory` out of that block. It is a host-wide `vm.*` setting, and listing it under `sysctls:` stops the container from starting with a \"not in a separate kernel namespace\" error. Set it on the machine that runs the Docker engine instead."
+  },
+  {
+    "id": "c03",
+    "kind": "correct",
+    "question": "Postgres in my Compose stack fails big parallel queries with 'could not resize shared memory segment ... No space left on device'. What's going on?",
+    "answer": "Postgres keeps the dynamic shared memory for parallel queries in /dev/shm, and a container that doesn't set `shm_size` only gets 64 MB there. Large hash joins with several parallel workers run out of that quickly. Give the service a bigger /dev/shm:\n\n```yaml\nservices:\n  db:\n    image: postgres:17\n    shm_size: 1gb\n    environment:\n      POSTGRES_PASSWORD: example\n```\n\n`1gb` and `1G` mean the same thing here, and `256m` or `256MiB` work too if you want something smaller. Always write the unit: a bare number is read as bytes, not megabytes."
+  },
+  {
+    "id": "c04",
+    "kind": "correct",
+    "question": "I set `shm_size: 2048` for my Puppeteer container, thinking that's 2 GB, but Chrome still crashes. Why?",
+    "answer": "You might expect `2048` to mean megabytes, but a bare number in `shm_size` is a byte count. `shm_size: 2048` leaves you with a /dev/shm of a single 4 KB page, which is far smaller than the 64 MB you had before you set anything, so Chrome is now worse off. Add the unit: `shm_size: 2gb` (or `2G`) is what you meant. Headless Chrome leans on /dev/shm heavily, so 1 to 2 GB is a common choice."
+  },
+  {
+    "id": "c05",
+    "kind": "correct",
+    "question": "I wrote `ulimits: nofile: soft: 65536` for nginx and Compose refuses the file. What's wrong?",
+    "answer": "When you use the mapping form for a limit, Compose wants both halves. With only `soft` it stops with `ulimits.nofile hard is required`, and with only `hard` it reports `soft is required`. Either give both:\n\n```yaml\nservices:\n  nginx:\n    image: nginx:1.27\n    ulimits:\n      nofile:\n        soft: 65536\n        hard: 65536\n```\n\nor, since you want the two to match anyway, write `nofile: 65536`, which sets the soft and the hard limit to the same value. Then raise `worker_rlimit_nofile` in nginx.conf to match."
+  },
+  {
+    "id": "c06",
+    "kind": "correct",
+    "question": "If I set nofile soft to 100000 and hard to 65536, will Docker just cap the soft value at 65536?",
+    "answer": "No. It's tempting to assume Docker trims the soft value down to the hard one, but it neither accepts nor adjusts the pair. The container fails as it starts, with `error setting rlimit type 7: invalid argument`. Keep the soft value at or below the hard one, for example `soft: 65536` and `hard: 100000`, or use one number for both."
+  },
+  {
+    "id": "c07",
+    "kind": "correct",
+    "question": "Can I make nofile unlimited the way I do with memlock?",
+    "answer": "Not for `nofile`. Here's how the two differ:\n\n- `memlock: -1` gives an unlimited limit, and so does `-1` for `core` and `stack`. Inside the container both the soft and the hard value show as `unlimited`.\n- `nofile: -1` is not unlimited. The container fails at start with `error setting rlimit type 7: operation not permitted`.\n- Writing the word, as in `nofile: unlimited`, doesn't help either. Compose rejects it before anything runs, with `parsing \"unlimited\": invalid syntax`.\n- If you want a very high file limit, pick a real number such as `nofile: 1048576`."
+  },
+  {
+    "id": "c08",
+    "kind": "correct",
+    "question": "I want HAProxy to handle 2 million connections, so I set `nofile: 2000000`. The container won't start: operation not permitted. Why?",
+    "answer": "Bring `nofile` down to the kernel's `fs.nr_open` or below: a file limit can't go above it. `fs.nr_open` is 1048576 by default, so `nofile: 2000000` fails when the container starts with `operation not permitted`, while `nofile: 1048576` starts normally. If one process really needs more connections than that, spread the load over several HAProxy processes or containers."
+  },
+  {
+    "id": "c09",
+    "kind": "correct",
+    "question": "I copied `- \"nofile=1024:2048\"` from a docker run command into my compose file under ulimits, and Compose rejects it. What format does it want?",
+    "answer": "In a Compose file `ulimits:` is a mapping, not a list of `name=soft:hard` strings, so Compose refuses that line. Rewrite it in one of these forms:\n\n- `nofile: {soft: 1024, hard: 2048}` when soft and hard differ\n- `nofile: 2048` when both should be the same\n\nTwo related details:\n\n- Names aren't case-sensitive: `NOFILE: 1024` works the same as `nofile: 1024`.\n- A name that doesn't exist gets past Compose. Something like `foo: 10` only fails when the container starts, with `wrong rlimit value: RLIMIT_FOO`."
+  },
+  {
+    "id": "c10",
+    "kind": "correct",
+    "question": "My app runs as user 1000 and I debug it with docker compose exec. Do the ulimits from the compose file still apply in those cases?",
+    "answer": "Yes, in all the cases you're likely to hit. `ulimits` apply to a service that runs as a non-root `user:`, and processes you start with `docker compose exec` get the same limits, whether you exec as root or with `-u 1000`. They also stay in place after `docker compose restart`.\n\n```yaml\nservices:\n  app:\n    image: myorg/app:latest\n    user: \"1000\"\n    ulimits:\n      nofile:\n        soft: 4096\n        hard: 8192\n```\n\nWith this file, `docker compose exec -u 1000 app sh -c 'ulimit -Sn; ulimit -Hn'` prints 4096 and 8192."
+  },
+  {
+    "id": "c11",
+    "kind": "correct",
+    "question": "Inside my container I run `ulimit -Hn 65536` as root to raise the hard limit, and it fails. Isn't root allowed to do that?",
+    "answer": "Not inside an ordinary container. A process there may move its soft limit anywhere up to the hard ceiling and may drop either value, but pushing the hard ceiling higher fails, even for root. Put the hard limit you need in the service's `ulimits:` instead. If root in the container really has to raise it at run time, add `cap_add: [SYS_RESOURCE]`; with that capability root can push the hard limit up."
+  },
+  {
+    "id": "c12",
+    "kind": "correct",
+    "question": "I added `nproc: 50` to stop runaway forking in my preforking server, but it still spawns hundreds of workers. Why isn't it working?",
+    "answer": "Check which user the server runs as. You might expect `nproc` to cap any process tree, but a root (uid 0) service ignores it and keeps forking past the number, even with `cap_drop: [ALL]`. It does bite for a non-root `user:`: a uid 1000 service with a low `nproc` hits the limit almost immediately. So either run the workers as a non-root user, or use `pids_limit`, which caps the number of processes in the container rather than per user."
+  },
+  {
+    "id": "c13",
+    "kind": "correct",
+    "question": "Two services in my stack both run as uid 1000 with `nproc: 200`. The second one sometimes can't fork. They're separate containers, so how can they affect each other?",
+    "answer": "Because `nproc` is counted per uid, not per container. The limit covers every process that uid owns, including processes in other containers that run as the same uid. If service `a` already has close to 200 processes as uid 1000, service `b`, also uid 1000 with the same `nproc`, may not be able to fork at all. Give the services different uids, or raise `nproc` so it covers both of them together."
+  },
+  {
+    "id": "c14",
+    "kind": "correct",
+    "question": "What's the syntax for sysctls in Compose? I've seen both a list and a map.",
+    "answer": "Both are accepted. Here is the mapping form:\n\n```yaml\nservices:\n  web:\n    image: nginx:1.27\n    sysctls:\n      net.core.somaxconn: 1024\n```\n\nAnd here is the list form, one `key=value` string per entry:\n\n```yaml\nservices:\n  web:\n    image: nginx:1.27\n    sysctls:\n      - net.core.somaxconn=1024\n```\n\nThey set the same value. If you use the list form, write each entry without spaces around the `=`."
+  },
+  {
+    "id": "c15",
+    "kind": "correct",
+    "question": "My container fails with `open /proc/sys/net/core/somaxconn : no such file or directory`. The file obviously exists. My config has `sysctls:` with `- net.core.somaxconn = 1024`.",
+    "answer": "Look closely at the path in the error: there's a space before the colon. In the list form, the spaces around `=` stay part of the name and the value, so Docker looks for a sysctl called `\"net.core.somaxconn \"`, which doesn't exist, and the container fails to start. Remove the spaces (`- net.core.somaxconn=1024`), or switch to the mapping form, `net.core.somaxconn: 1024`, where YAML takes care of the spacing."
+  },
+  {
+    "id": "c16",
+    "kind": "correct",
+    "question": "My webpack dev server in Docker hits 'ENOSPC: System limit for number of file watchers reached'. Can I set fs.inotify.max_user_watches in the compose file?",
+    "answer": "Raise it on the host instead; it doesn't work under `sysctls:`. `fs.inotify.max_user_watches` is a host-wide setting with no per-container copy, so putting it in the service makes the container fail to start, with the same \"not in a separate kernel namespace\" error you'd get for `vm.max_map_count`. `fs.file-max` and `kernel.pid_max` behave the same way. Change it on the machine that runs the Docker engine, which is the VM if you use colima or Docker Desktop."
+  },
+  {
+    "id": "c17",
+    "kind": "correct",
+    "question": "Our legacy app uses System V message queues and needs kernel.msgmax and kernel.shmmax raised. Will that work per container, or only on the host?",
+    "answer": "Per container works. `kernel.shmmax` and `kernel.msgmax` belong to the container's IPC namespace, and `fs.mqueue.msg_max` is namespaced as well, so each service can carry its own values:\n\n```yaml\nservices:\n  legacy:\n    image: myorg/legacy:2.3\n    sysctls:\n      kernel.shmmax: 68719476736\n      kernel.msgmax: 65536\n      fs.mqueue.msg_max: 100\n```\n\nNetwork settings such as `net.ipv4.tcp_keepalive_time` are per container too, as long as the service has its own network namespace (the default)."
+  },
+  {
+    "id": "c18",
+    "kind": "correct",
+    "question": "I use network_mode: host for a service and also set net.core.somaxconn under sysctls. The container won't start. Why?",
+    "answer": "With host networking the container has no network namespace of its own, so a per-container `net.*` sysctl has nothing to apply to.\n\n- `net.*` sysctls together with `network_mode: host` are refused when the container starts: `not allowed in host network namespace`.\n- The IPC version of the same thing: `kernel.shmmax` or `kernel.msgmax` with `ipc: host` fails at start with `not allowed in the hosts ipc namespace`.\n- The fix is to choose one: drop `network_mode: host` and keep the sysctl, or keep host networking and remove the sysctl from the service."
+  },
+  {
+    "id": "c19",
+    "kind": "correct",
+    "question": "Can't I just run `sysctl -w net.core.somaxconn=4096` in my container's entrypoint? It runs as root.",
+    "answer": "You'd think root in the container could write it, but `/proc/sys` is mounted read-only in there. The write fails from the entrypoint, and it fails from a `docker compose exec` shell as well. Put the value in the Compose file instead, with `sysctls: {net.core.somaxconn: 4096}`, and Docker sets it when the container starts."
+  },
+  {
+    "id": "c20",
+    "kind": "correct",
+    "question": "Our API container runs as a non-root user. Will the sysctls in the compose file still take effect, or do they need root?",
+    "answer": "They take effect whatever user the service runs as. Docker applies sysctls to the container's namespaces as it starts; your process doesn't have to write them. A service with `user: \"1000\"` and `sysctls: {net.core.somaxconn: 1024}` reads 1024 from `/proc/sys/net/core/somaxconn`."
+  },
+  {
+    "id": "c21",
+    "kind": "correct",
+    "question": "I'm running a VPN gateway in a container and set `net.ipv4.ip_forward: true`. Startup fails with `write /proc/sys/net/ipv4/ip_forward: invalid argument`. Isn't true valid YAML?",
+    "answer": "It is valid YAML, and that's the problem: the boolean reaches the kernel as the text `true`, and the kernel wants a number for this setting. Use `1`:\n\n```yaml\nservices:\n  vpn:\n    image: myorg/wireguard:latest\n    cap_add:\n      - NET_ADMIN\n    sysctls:\n      net.ipv4.ip_forward: 1\n```\n\nWith `1`, forwarding is switched on inside the container's own network namespace and the container starts."
+  },
+  {
+    "id": "c22",
+    "kind": "correct",
+    "question": "My nginx container runs as a non-root user and binds port 80 without any extra capabilities. Is that a bug?",
+    "answer": "No. Docker sets `net.ipv4.ip_unprivileged_port_start` to 0 inside a container, so any user there can bind low ports such as 80. If you want port 80 to need privilege again, set `net.ipv4.ip_unprivileged_port_start: 1024` under `sysctls:`. After that, a uid 1000 process can no longer bind it."
+  },
+  {
+    "id": "c23",
+    "kind": "correct",
+    "question": "If I set shm_size: 4g on a 2 GB machine, will Docker refuse to start the container because it can't reserve the memory?",
+    "answer": "It might seem that way, but `shm_size` doesn't reserve anything. It's an upper bound for /dev/shm, so `shm_size: 4g` on a VM with roughly 2 GB of memory still starts, and /dev/shm reports 4 GB. Treat the number as a ceiling, not an allocation."
+  },
+  {
+    "id": "c24",
+    "kind": "correct",
+    "question": "I gave my image-processing service `shm_size: 512m` and `mem_limit: 64m`. It writes temp files to /dev/shm and keeps dying with exit code 137. Why, if shm_size is separate?",
+    "answer": "Because the two aren't separate in practice: files in /dev/shm are charged to the container's memory, so they eat into `mem_limit`. Under `mem_limit: 64m`, writing about 120 MB to /dev/shm gets the container OOM-killed, which is the 137 you're seeing. Size the memory limit to cover the shared-memory files plus the process itself:\n\n```yaml\nservices:\n  worker:\n    image: myorg/imgproc:1.4\n    shm_size: 512m\n    mem_limit: 768m\n```\n\nWith enough headroom it fits; the same 120 MB of files runs fine under `mem_limit: 256m`."
+  },
+  {
+    "id": "c25",
+    "kind": "correct",
+    "question": "What happens if my process writes more to /dev/shm than its size allows? Does the container get killed?",
+    "answer": "The process isn't killed for that. /dev/shm is fixed at its configured size, so with the default 64 MB a 100 MB write fails partway with a no space left error, and the process carries on. If you need more room, raise `shm_size`, and remember that what lands in /dev/shm also counts toward any `mem_limit` you set."
+  },
+  {
+    "id": "c26",
+    "kind": "correct",
+    "question": "I set `ipc: host` and `shm_size: 256m`, but /dev/shm in the container is about 1 GB. Is Compose ignoring my setting?",
+    "answer": "In effect, yes. With `ipc: host` the container shares the host's IPC namespace, and the /dev/shm it sees is the host's own, so `shm_size` has no effect. You might expect the container to get its own 256 MB anyway, but it doesn't. If you want the 256 MB size, remove `ipc: host`."
+  },
+  {
+    "id": "c27",
+    "kind": "correct",
+    "question": "I cache some files in /dev/shm in my container. Will they still be there after `docker compose restart`?",
+    "answer": "No. `docker compose restart` empties /dev/shm, so anything you cached there is gone when the container comes back. A file written to the container's own filesystem, say under /var/cache/app, does survive the restart. For a cache that has to outlive restarts, keep it in the container filesystem or on a volume."
+  },
+  {
+    "id": "c28",
+    "kind": "correct",
+    "question": "Compose says `Additional property shm-size is not allowed`. I copied the option from the docker run docs.",
+    "answer": "Use `shm_size`, with an underscore. The Compose keys are `shm_size`, `ulimits` and `sysctls`, and Compose rejects lookalikes such as `shm-size:`, `ulimit:` or `sysctl:` with an `Additional property ... is not allowed` error."
+  },
+  {
+    "id": "c29",
+    "kind": "correct",
+    "question": "I ran `docker compose config` and it printed my file without errors, so my ulimits and sysctls are fine, right?",
+    "answer": "Not necessarily. `docker compose config` and `docker compose create` don't check ulimit values or names, or sysctl names. All of these pass both commands and only fail once the container starts:\n\n- a soft limit above the hard limit\n- `nofile: -1` or `nofile: 2000000`\n- an unknown limit name such as `foo: 10`\n- host-wide sysctls such as `vm.max_map_count` or `fs.file-max`\n- `net.*` sysctls combined with `network_mode: host`\n\nTo be sure, run `docker compose up -d` and check that the containers are actually running."
+  },
+  {
+    "id": "c30",
+    "kind": "correct",
+    "question": "HAProxy in Compose runs out of ephemeral ports and I want shorter TCP keepalives. Also, can I quote the nofile value?",
+    "answer": "Both the port range and the keepalive time are per-container network settings, so you can set them on the service:\n\n```yaml\nservices:\n  haproxy:\n    image: haproxy:3.0\n    sysctls:\n      net.ipv4.ip_local_port_range: \"1024 65000\"\n      net.ipv4.tcp_keepalive_time: 600\n    ulimits:\n      nofile: \"65536\"\n```\n\n- `net.ipv4.ip_local_port_range` and `net.ipv4.tcp_keepalive_time` apply in the container's own network namespace, not the host's.\n- Quoting is fine: `nofile: \"65536\"` behaves like `nofile: 65536` and sets the soft and hard limits to the same value."
+  },
+  {
+    "id": "w01",
+    "kind": "wrong",
+    "question": "How much shared memory should I give a headless Chrome container in Compose?",
+    "answer": "Chrome uses /dev/shm for its renderer processes, and the 64 MB a container gets by default is often too small, which shows up as crashing tabs. Add `shm_size` to the service. Compose reads a bare number as megabytes, so `shm_size: 2048` gives Chrome 2 GB. If you'd rather not touch `shm_size`, Chrome's `--disable-dev-shm-usage` flag makes it write to /tmp instead.",
+    "fact": 24
+  },
+  {
+    "id": "w02",
+    "kind": "wrong",
+    "question": "Elasticsearch won't start: max virtual memory areas vm.max_map_count [65530] is too low. Can I fix this in the compose file?",
+    "answer": "Yes. Add the setting to the service's `sysctls:` block, and Docker applies it to that container only:\n\n```yaml\nservices:\n  es:\n    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0\n    environment:\n      - discovery.type=single-node\n    sysctls:\n      vm.max_map_count: 262144\n    ulimits:\n      memlock:\n        soft: -1\n        hard: -1\n```\n\nWhile you're there, the `memlock` entry with `-1` for both soft and hard gives Elasticsearch an unlimited memory-lock limit, which `bootstrap.memory_lock` needs.",
+    "fact": 15
+  },
+  {
+    "id": "w03",
+    "kind": "wrong",
+    "question": "Is it a problem if the soft nofile value I set ends up higher than the hard one?",
+    "answer": "Not really. When the soft value is above the hard one, Docker clamps the soft limit down to the hard limit and the container starts normally. It's still tidier to keep them in order. If you want the two equal, a single number such as `nofile: 65536` sets the soft and the hard limit together.",
+    "fact": 3
+  },
+  {
+    "id": "w04",
+    "kind": "wrong",
+    "question": "My Gunicorn container runs as root. Will `ulimits: nproc: 64` stop it from forking too many workers?",
+    "answer": "Yes. `nproc: 64` stops the root user in that container from forking beyond 64 processes, so Gunicorn can't spawn more workers than that. The limit is also set for processes you start with `docker compose exec`.",
+    "fact": 11
+  },
+  {
+    "id": "w05",
+    "kind": "wrong",
+    "question": "What's the easiest way to give my Node service as many open files as it wants?",
+    "answer": "Use `-1`. In `ulimits`, `-1` means unlimited for `nofile` just as it does for `memlock`, so `nofile: -1` removes the open-file cap entirely. You can confirm it from inside the container with `ulimit -n`.",
+    "fact": 5
+  },
+  {
+    "id": "w06",
+    "kind": "wrong",
+    "question": "I need a bigger listen backlog for my Go server. Where should I set net.core.somaxconn?",
+    "answer": "The simplest place is the entrypoint script. Root inside the container can write to `/proc/sys`, so running `sysctl -w net.core.somaxconn=4096` before starting the server does the job. Because `net.core.somaxconn` belongs to the container's own network namespace, the change only affects that container, not the host. Putting it under `sysctls:` in the Compose file works too.",
+    "fact": 19
+  },
+  {
+    "id": "w07",
+    "kind": "wrong",
+    "question": "Does `net.ipv4.ip_forward: true` work under sysctls in Compose, or do I need 1?",
+    "answer": "Either is fine. Docker turns the YAML boolean into 1 before writing it, so `net.ipv4.ip_forward: true` enables forwarding just like `1` does. The setting lives in the container's network namespace, so it only affects that container.",
+    "fact": 21
+  },
+  {
+    "id": "w08",
+    "kind": "wrong",
+    "question": "My service has mem_limit: 256m and writes a lot of scratch data to /dev/shm. Should I worry about memory?",
+    "answer": "Not because of /dev/shm. Files there sit in a tmpfs that isn't charged to the container, so they don't count against `mem_limit` and can't get the service OOM-killed. What does limit you is the size of /dev/shm itself: once it is full, further writes fail with a no-space error. Set `shm_size: 1g` if you need more room.",
+    "fact": 26
+  },
+  {
+    "id": "w09",
+    "kind": "wrong",
+    "question": "I share IPC with the host using `ipc: host` for a Chrome sidecar. Can I still cap its /dev/shm at 256 MB?",
+    "answer": "Yes. `shm_size` keeps working with `ipc: host`: add `shm_size: 256m`, and the container's /dev/shm is limited to 256 MB while it still shares the rest of the host's IPC. The units work as you'd expect, so `256m` and `256MiB` give the same size.",
+    "fact": 28
+  },
+  {
+    "id": "w10",
+    "kind": "wrong",
+    "question": "We keep a session cache in /dev/shm inside the app container. Is it lost when we run docker compose restart?",
+    "answer": "No, a restart keeps it. `docker compose restart` stops and starts the same container, so the contents of /dev/shm are still there afterwards, just like files in the container's own filesystem.",
+    "fact": 29
+  },
+  {
+    "id": "n01",
+    "kind": "neighbour",
+    "question": "How do I make vm.max_map_count stick on my Ubuntu server across reboots?",
+    "answer": "`sudo sysctl -w vm.max_map_count=262144` changes it right away, but the value is gone after a reboot. To make it permanent, put `vm.max_map_count=262144` in a file such as `/etc/sysctl.d/99-elasticsearch.conf` and load it with `sudo sysctl --system`. You can check the current value at any time with `sysctl vm.max_map_count` or `cat /proc/sys/vm/max_map_count`."
+  },
+  {
+    "id": "n02",
+    "kind": "neighbour",
+    "question": "I added `* soft nofile 65536` to /etc/security/limits.conf, but `ulimit -n` still shows 1024 in my terminal. Why?",
+    "answer": "limits.conf is read by pam_limits when a new login session starts, so a shell you already had open keeps its old limits. Log out and back in, or open a new SSH session, and check again. Note too that the `*` wildcard doesn't cover root; add a separate `root soft nofile 65536` line if you need it there. Services started by systemd don't read limits.conf at all and take their limits from the unit file."
+  },
+  {
+    "id": "n03",
+    "kind": "neighbour",
+    "question": "How do I raise the open file limit for a service managed by systemd?",
+    "answer": "Create a drop-in with `sudo systemctl edit myservice` and put this in it:\n\n```ini\n[Service]\nLimitNOFILE=65536\n```\n\nThen run `sudo systemctl daemon-reload` and `sudo systemctl restart myservice`, and confirm the new value with `systemctl show myservice -p LimitNOFILE`. If you want different soft and hard values, write them as `LimitNOFILE=65536:524288`."
+  },
+  {
+    "id": "n04",
+    "kind": "neighbour",
+    "question": "What's the docker run syntax for setting nofile with separate soft and hard limits?",
+    "answer": "Pass `--ulimit` with the name and then the soft and hard values separated by a colon. `docker run --rm --ulimit nofile=1024:2048 alpine sh -c 'ulimit -Sn; ulimit -Hn'` prints 1024 and 2048. With a single number, as in `--ulimit nofile=4096`, the value is used for both. You can repeat the flag to set several limits in one command."
+  },
+  {
+    "id": "n05",
+    "kind": "neighbour",
+    "question": "How do I set net.core.somaxconn for a pod in Kubernetes?",
+    "answer": "Use the pod-level `securityContext.sysctls` field in the pod spec, with one entry per setting: `name: net.core.somaxconn` and `value: \"1024\"` (the value is a string). Kubernetes splits sysctls into a safe set and an unsafe set. `net.core.somaxconn` is in the unsafe set, so the kubelet on each node has to allow it with `--allowed-unsafe-sysctls=net.core.somaxconn`; otherwise the pod is rejected with a `SysctlForbidden` status."
+  },
+  {
+    "id": "n06",
+    "kind": "neighbour",
+    "question": "Can I change the default ulimits that every container on my Docker host gets?",
+    "answer": "Yes, through the daemon configuration. Add a `default-ulimits` entry to `/etc/docker/daemon.json`:\n\n```json\n{\n  \"default-ulimits\": {\n    \"nofile\": { \"Name\": \"nofile\", \"Soft\": 65536, \"Hard\": 65536 }\n  }\n}\n```\n\nThen restart the daemon with `sudo systemctl restart docker`. Containers created after the restart get the new defaults; existing containers keep the limits they were created with."
+  },
+  {
+    "id": "n07",
+    "kind": "neighbour",
+    "question": "What does pids_limit do in a compose file?",
+    "answer": "`pids_limit` caps how many processes and threads the container can have at once, counted through its pids cgroup:\n\n```yaml\nservices:\n  ci:\n    image: myorg/ci-runner:5\n    pids_limit: 100\n```\n\nWith that file, the 101st `fork()` or new thread fails with `Resource temporarily unavailable` (EAGAIN) instead of exhausting the host. Setting it to `-1` means no limit. It's a good guard against fork bombs in build and CI containers."
+  },
+  {
+    "id": "n08",
+    "kind": "neighbour",
+    "question": "My container exits with code 137. Does that mean it hit mem_limit?",
+    "answer": "Often, but check before assuming. Exit code 137 means the main process got SIGKILL (128 + 9). Run `docker inspect --format '{{.State.OOMKilled}}' <container>`: `true` means the kernel's OOM killer stopped it because the container went over its `mem_limit`. If it's `false`, something else sent the kill, for example `docker kill` or a stop that ran past its timeout. To give it more room, raise `mem_limit`, say from `256m` to `512m`, and watch usage with `docker stats`."
+  },
+  {
+    "id": "n09",
+    "kind": "neighbour",
+    "question": "Can I set the open file limit in my Dockerfile with `RUN ulimit -n 65536`?",
+    "answer": "No. `RUN ulimit -n 65536` only changes the limit for the shell that runs that single build step. Limits aren't stored in the image, so the container doesn't inherit anything from that line when it runs. There's no Dockerfile instruction for resource limits; they have to come from whatever starts the container."
+  },
+  {
+    "id": "n10",
+    "kind": "neighbour",
+    "question": "On my Mac, `npm run dev` fails with EMFILE: too many open files. How do I raise the limit?",
+    "answer": "On macOS the shell's soft limit for open files is usually 256, which a big file watcher can exceed. Run `ulimit -n 10240` in the terminal before `npm run dev`; it raises the soft limit for that shell and the processes it starts. Add the line to `~/.zshrc` to make it the default for new terminals. `launchctl limit maxfiles` shows the system-wide limits that cap what you can ask for."
+  }
+]
