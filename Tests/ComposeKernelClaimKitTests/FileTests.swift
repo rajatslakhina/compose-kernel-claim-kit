@@ -13,7 +13,6 @@ struct FileTests {
         #expect(problems("services:\n  s:\n    ulimits:\n      memlock:\n        soft: -1\n        hard: 65536\n")
             == [.softAboveHard(name: "memlock", soft: -1, hard: 65536)])
         #expect(problems("services:\n  s:\n    ulimits:\n      nofile: -1\n") == [.nofileUnlimited])
-        #expect(problems("services:\n  s:\n    ulimits:\n      nofile: 2000000\n") == [.nofileAboveNrOpen(2_000_000)])
         #expect(problems("services:\n  s:\n    ulimits:\n      nofile: unlimited\n")
             == [.ulimitNotNumber(name: "nofile", value: "unlimited")])
         #expect(problems("services:\n  s:\n    ulimits:\n      nofile: {soft: 1024, hard: lots}\n")
@@ -30,7 +29,9 @@ struct FileTests {
                      "services:\n  s:\n    ulimits:\n      nofile:\n        soft: 1024\n        hard: 4096\n",
                      "services:\n  s:\n    ulimits: {nofile: 1048576, stack: 16777216}\n",
                      "services:\n  s:\n    ulimits:\n      memlock:\n        soft: -1\n        hard: -1\n",
-                     "services:\n  s:\n    ulimits:\n      nproc: 65535 # per uid\n    shm_size: 2gb\n"] {
+                     "services:\n  s:\n    ulimits:\n      nproc: 65535 # per uid\n    shm_size: 2gb\n",
+                     // Above the host's `fs.nr_open` it fails, but a host can raise that: numbers are left alone.
+                     "services:\n  s:\n    ulimits:\n      nofile: 2000000\n"] {
             #expect(problems(yaml).isEmpty, "\(yaml)")
         }
     }
@@ -47,6 +48,9 @@ struct FileTests {
                 .sysctlInHostNamespace(name: "fs.mqueue.msg_max", mode: "ipc: host")])
         #expect(problems("services:\n  s:\n    sysctls:\n      net.ipv4.ip_forward: true\n")
             == [.booleanSysctl(name: "net.ipv4.ip_forward", value: "true")])
+        #expect(problems("services:\n  s:\n    sysctls:\n      net.ipv4.ip_forward: \"true\"\n      a.b: yes\n      c.d: On\n")
+            == [.booleanSysctl(name: "net.ipv4.ip_forward", value: "\"true\""), .booleanSysctl(name: "a.b", value: "yes"),
+                .booleanSysctl(name: "c.d", value: "On")])
         #expect(problems("services:\n  s:\n    sysctls:\n      - net.core.somaxconn = 1024\n")
             == [.spacedSysctl("net.core.somaxconn = 1024")])
         #expect(problems("services:\n  s:\n    sysctls: {vm.swappiness: 10}\n") == [.hostWideSysctl("vm.swappiness")])
@@ -84,7 +88,7 @@ struct FileTests {
     @Test func everyProblemHasALineAndACorrection() {
         let all: [KernelProblem] = [
             .ulimitMissingBound(name: "nofile", missing: "hard"), .softAboveHard(name: "nofile", soft: 2, hard: 1),
-            .nofileUnlimited, .nofileAboveNrOpen(2_000_000), .ulimitNotNumber(name: "nofile", value: "x"),
+            .nofileUnlimited, .ulimitNotNumber(name: "nofile", value: "x"),
             .ulimitsList, .unknownUlimit("foo"), .misspelledKey(key: "ulimit", correct: "ulimits"),
             .hostWideSysctl("vm.swappiness"), .sysctlInHostNamespace(name: "net.core.somaxconn", mode: "ipc: host"),
             .booleanSysctl(name: "net.ipv4.ip_forward", value: "true"), .spacedSysctl("a = 1")

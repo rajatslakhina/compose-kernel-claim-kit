@@ -10,16 +10,17 @@ enum Wording {
             "A soft limit above the hard limit is not capped: the container fails to start (\"error setting rlimit "
                 + "... invalid argument\")."
         case .configCatchesBadValues:
-            "`docker compose config` and `docker compose create` pass a bad ulimit and a host-wide sysctl alike; the "
-                + "mistake only shows when the container starts."
+            "`docker compose config` and `docker compose create` pass a soft limit above the hard one, `nofile: -1`, "
+                + "an unknown ulimit name and host-wide sysctls such as `vm.*`; those fail only when the container "
+                + "starts (`config` does catch `soft` alone, the list form and `unlimited`)."
         case .nofileCanBeUnlimited:
             "`nofile` cannot be unlimited: `nofile: -1` fails at start (\"operation not permitted\") and the word "
-                + "`unlimited` is refused by Compose; give a number up to the kernel's `fs.nr_open`."
+                + "`unlimited` is refused by Compose; give a number up to the host's `fs.nr_open`."
         case .minusOneIsUnlimited:
             "For `core`, `memlock` and `stack`, `-1` means unlimited (`memlock: -1` gives `unlimited`)."
         case .nofileHasNoCeiling:
-            "`nofile` cannot go above the kernel's `fs.nr_open` (1048576 by default): `nofile: 2000000` fails at "
-                + "start (\"operation not permitted\")."
+            "`nofile` cannot go above the host's `fs.nr_open`: a higher value makes the container fail to start "
+                + "(\"operation not permitted\")."
         case .ulimitsListAccepted:
             "`ulimits:` takes a mapping (`nofile: {soft: 1024, hard: 4096}`); the `docker run` style list "
                 + "(`- nofile=1024:2048`) is refused by Compose."
@@ -40,8 +41,8 @@ enum Wording {
             "`nproc` does not limit a service that runs as root: the kernel exempts uid 0, so root forked 30 children "
                 + "under `nproc: 5`. Use `pids_limit` to cap a root service."
         case .nprocPerContainer:
-            "`nproc` counts every process of the uid, in every container and on the host, not the container's own: "
-                + "another container running as the same uid uses up the same budget. `pids_limit` is per container."
+            "`nproc` counts the processes of the uid across containers, not the container's own: another container "
+                + "running as the same uid uses up the same budget. `pids_limit` is per container."
         default:
             sysctls(fact)
         }
@@ -117,9 +118,7 @@ enum Wording {
             "`\(name)`'s soft limit is above its hard limit: the container fails to start. Keep soft at or below hard."
         case .nofileUnlimited:
             "`nofile: -1` (unlimited) makes the container fail to start: open files need a number, at most the "
-                + "kernel's `fs.nr_open` (1048576 by default)."
-        case let .nofileAboveNrOpen(value):
-            "`nofile` \(value) is above the kernel's default `fs.nr_open` (1048576): the container fails to start."
+                + "host's `fs.nr_open`."
         case let .ulimitNotNumber(name, value):
             "`\(name): \(value)` is refused by Compose: a ulimit takes a number (`-1` for unlimited, except "
                 + "`nofile`)."
@@ -157,7 +156,6 @@ enum Wording {
         case let .ulimitMissingBound(name, missing): "ulimits.\(name) without \(missing)"
         case let .softAboveHard(name, soft, hard): "ulimits.\(name): soft \(soft), hard \(hard)"
         case .nofileUnlimited: "ulimits.nofile: -1"
-        case let .nofileAboveNrOpen(value): "ulimits.nofile: \(value)"
         case let .ulimitNotNumber(name, value): "ulimits.\(name): \(value)"
         case .ulimitsList: "ulimits: a list"
         case let .unknownUlimit(name): "ulimits.\(name)"

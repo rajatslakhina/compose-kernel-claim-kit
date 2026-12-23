@@ -55,10 +55,12 @@ public struct KernelClaimReader: Sendable {
             // "..., and it is refused": the clause before says what "it" is.
             let pronoun = ["it ", "its ", "they ", "their ", "this ", "that ", "these ", "those ", "which ", "both "]
                 .contains { raw.folded.hasPrefix($0) }
-            // A short reply, or one that opens on "Yes," "No," or a pronoun, answers the question itself.
+            // A reply that opens on "Yes," "No," or a pronoun answers the question itself. A short clause that opens
+            // any other way names its own subject or states nothing: it borrows none from the question.
             let reply = pronoun || ["yes", "no", "nope", "yep", "correct", "right", "sure"].contains {
-                raw.folded.hasPrefix($0 + ",") || raw.folded.hasPrefix($0 + " ")
-            } || raw.split(separator: " ").count <= 8
+                raw.folded == $0 || raw.folded.hasPrefix($0 + ",") || raw.folded.hasPrefix($0 + " ")
+                    || raw.folded.hasPrefix($0 + ".") || raw.folded.hasPrefix($0 + ":")
+            }
             let fromQuestion = reply && Self.asksAboutKernel(question)
             let condition = stated ?? (fromQuestion ? question : nil) ?? (pronoun ? previous : nil)
             let scan = Scan(Clause(raw, condition: condition))

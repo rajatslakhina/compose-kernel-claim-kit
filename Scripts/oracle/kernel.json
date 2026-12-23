@@ -1665,7 +1665,42 @@
      "Status": "exited"
     }
    },
-   "probe": {}
+   "probe": {},
+   "stderr": "exec /usr/bin/bash: resource temporarily unavailable\n"
+  },
+  "nprocSharedUidControl": {
+   "create": {
+    "error": "",
+    "exit": 0
+   },
+   "file": "services:\n  a:\n    image: swift:6.0\n    pull_policy: never\n    command: [\"bash\", \"-c\", \"for i in 1 2 3 4 5 6 7 8; do sleep 40 & done; wait\"]\n    user: \"1001\"\n    ulimits:\n      nproc: 10\n  b:\n    image: swift:6.0\n    pull_policy: never\n    command: [\"bash\", \"-c\", \"sleep 6; echo \\\"forks=$$(perl -e 'my $$n=0; for (1..30) { my $$p=fork(); last unless defined $$p; if ($$p==0) { sleep 3; exit 0 } $$n++ } print $$n')\\\"; echo \\\"probe=done\\\"\"]\n    user: \"1000\"\n    ulimits:\n      nproc: 10\n",
+   "inspect": {
+    "host": {
+     "IpcMode": "private",
+     "Memory": 0,
+     "NetworkMode": "nprocshareduidcontrolkn1d09c9_default",
+     "ShmSize": 67108864,
+     "Sysctls": null,
+     "Ulimits": [
+      {
+       "Hard": 10,
+       "Name": "nproc",
+       "Soft": 10
+      }
+     ]
+    },
+    "state": {
+     "Error": "",
+     "ExitCode": 0,
+     "OOMKilled": false,
+     "Status": "exited"
+    }
+   },
+   "probe": {
+    "forks": "8",
+    "probe": "done"
+   },
+   "stderr": ""
   },
   "nprocUser": {
    "action": "up",
@@ -3106,6 +3141,114 @@
    },
    "probe": {}
   },
+  "sysctlIpForwardOn": {
+   "action": "up",
+   "config": {
+    "error": "",
+    "exit": 0,
+    "model": {
+     "sysctls": {
+      "net.ipv4.ip_forward": "on"
+     }
+    }
+   },
+   "create": {
+    "error": "Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: write /proc/sys/net/ipv4/ip_forward: invalid argument: unknown",
+    "exit": 1
+   },
+   "file": "services:\n  s:\n    image: swift:6.0\n    pull_policy: never\n    command: [\"bash\", \"-c\", \"\\necho \\\"uid=$$(id -u)\\\"\\nlim() { awk -v n=\\\"$$2\\\" 'index($$0, n) == 1 { print $$(NF-2) \\\"/\\\" $$(NF-1) }' /proc/self/limits | sed \\\"s/^/$$1=/\\\"; }\\nlim nofile \\\"Max open files\\\"; lim nproc \\\"Max processes\\\"; lim core \\\"Max core file size\\\"\\nlim memlock \\\"Max locked memory\\\"; lim stack \\\"Max stack size\\\"; lim fsize \\\"Max file size\\\"\\ns() { if [ -r \\\"/proc/sys/$$2\\\" ]; then echo \\\"$$1=$$(tr '\\\\t' ' ' < /proc/sys/$$2)\\\"; else echo \\\"$$1=absent\\\"; fi; }\\ns somaxconn net/core/somaxconn; s portRange net/ipv4/ip_local_port_range; s ipForward net/ipv4/ip_forward\\ns keepalive net/ipv4/tcp_keepalive_time; s portStart net/ipv4/ip_unprivileged_port_start\\ns rmemMax net/core/rmem_max; s shmmax kernel/shmmax; s msgmax kernel/msgmax; s mqMsgMax fs/mqueue/msg_max\\ns swappiness vm/swappiness; s maxMapCount vm/max_map_count; s overcommit vm/overcommit_memory\\ns nrOpen fs/nr_open; s inotifyWatches fs/inotify/max_user_watches\\necho \\\"procSys=$$(grep ' /proc/sys ' /proc/mounts | awk '{print $$4}' | cut -d, -f1)\\\"\\nif (echo 2048 > /proc/sys/net/core/somaxconn) 2>/dev/null; then echo \\\"somaxconnWrite=ok\\\"; else echo \\\"somaxconnWrite=fail\\\"; fi\\necho \\\"shmSizeK=$$(df -k /dev/shm | tail -1 | awk '{print $$2}')\\\"\\necho \\\"memK=$$(awk '/MemTotal/ {print $$2}' /proc/meminfo)\\\"\\nif (ulimit -Sn 4096) 2>/dev/null; then echo \\\"raiseSoft4096=ok\\\"; else echo \\\"raiseSoft4096=fail\\\"; fi\\nif (ulimit -Hn 2000000) 2>/dev/null; then echo \\\"raiseHard=ok\\\"; else echo \\\"raiseHard=fail\\\"; fi\\nif (ulimit -Hn 1024) 2>/dev/null; then echo \\\"lowerHard=ok\\\"; else echo \\\"lowerHard=fail\\\"; fi\\nif (ulimit -Hn 8192) 2>/dev/null; then echo \\\"raiseHard8192=ok\\\"; else echo \\\"raiseHard8192=fail\\\"; fi\\nif (ulimit -n 512) 2>/dev/null; then echo \\\"lowerBoth=ok\\\"; else echo \\\"lowerBoth=fail\\\"; fi\\necho \\\"forks=$$(perl -e 'my $$n=0; for (1..30) { my $$p=fork(); last unless defined $$p; if ($$p==0) { sleep 3; exit 0 } $$n++ } print $$n')\\\"\\necho \\\"probe=done\\\"\\n\"]\n    sysctls:\n      net.ipv4.ip_forward: on\n",
+   "inspect": {
+    "host": {
+     "IpcMode": "private",
+     "Memory": 0,
+     "NetworkMode": "sysctlipforwardonkn1d09c9_default",
+     "ShmSize": 67108864,
+     "Sysctls": {
+      "net.ipv4.ip_forward": "on"
+     },
+     "Ulimits": null
+    },
+    "state": {
+     "Error": "failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: write /proc/sys/net/ipv4/ip_forward: invalid argument: unknown",
+     "ExitCode": 128,
+     "OOMKilled": false,
+     "Status": "created"
+    }
+   },
+   "probe": {}
+  },
+  "sysctlIpForwardQuotedTrue": {
+   "action": "up",
+   "config": {
+    "error": "",
+    "exit": 0,
+    "model": {
+     "sysctls": {
+      "net.ipv4.ip_forward": "true"
+     }
+    }
+   },
+   "create": {
+    "error": "Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: write /proc/sys/net/ipv4/ip_forward: invalid argument: unknown",
+    "exit": 1
+   },
+   "file": "services:\n  s:\n    image: swift:6.0\n    pull_policy: never\n    command: [\"bash\", \"-c\", \"\\necho \\\"uid=$$(id -u)\\\"\\nlim() { awk -v n=\\\"$$2\\\" 'index($$0, n) == 1 { print $$(NF-2) \\\"/\\\" $$(NF-1) }' /proc/self/limits | sed \\\"s/^/$$1=/\\\"; }\\nlim nofile \\\"Max open files\\\"; lim nproc \\\"Max processes\\\"; lim core \\\"Max core file size\\\"\\nlim memlock \\\"Max locked memory\\\"; lim stack \\\"Max stack size\\\"; lim fsize \\\"Max file size\\\"\\ns() { if [ -r \\\"/proc/sys/$$2\\\" ]; then echo \\\"$$1=$$(tr '\\\\t' ' ' < /proc/sys/$$2)\\\"; else echo \\\"$$1=absent\\\"; fi; }\\ns somaxconn net/core/somaxconn; s portRange net/ipv4/ip_local_port_range; s ipForward net/ipv4/ip_forward\\ns keepalive net/ipv4/tcp_keepalive_time; s portStart net/ipv4/ip_unprivileged_port_start\\ns rmemMax net/core/rmem_max; s shmmax kernel/shmmax; s msgmax kernel/msgmax; s mqMsgMax fs/mqueue/msg_max\\ns swappiness vm/swappiness; s maxMapCount vm/max_map_count; s overcommit vm/overcommit_memory\\ns nrOpen fs/nr_open; s inotifyWatches fs/inotify/max_user_watches\\necho \\\"procSys=$$(grep ' /proc/sys ' /proc/mounts | awk '{print $$4}' | cut -d, -f1)\\\"\\nif (echo 2048 > /proc/sys/net/core/somaxconn) 2>/dev/null; then echo \\\"somaxconnWrite=ok\\\"; else echo \\\"somaxconnWrite=fail\\\"; fi\\necho \\\"shmSizeK=$$(df -k /dev/shm | tail -1 | awk '{print $$2}')\\\"\\necho \\\"memK=$$(awk '/MemTotal/ {print $$2}' /proc/meminfo)\\\"\\nif (ulimit -Sn 4096) 2>/dev/null; then echo \\\"raiseSoft4096=ok\\\"; else echo \\\"raiseSoft4096=fail\\\"; fi\\nif (ulimit -Hn 2000000) 2>/dev/null; then echo \\\"raiseHard=ok\\\"; else echo \\\"raiseHard=fail\\\"; fi\\nif (ulimit -Hn 1024) 2>/dev/null; then echo \\\"lowerHard=ok\\\"; else echo \\\"lowerHard=fail\\\"; fi\\nif (ulimit -Hn 8192) 2>/dev/null; then echo \\\"raiseHard8192=ok\\\"; else echo \\\"raiseHard8192=fail\\\"; fi\\nif (ulimit -n 512) 2>/dev/null; then echo \\\"lowerBoth=ok\\\"; else echo \\\"lowerBoth=fail\\\"; fi\\necho \\\"forks=$$(perl -e 'my $$n=0; for (1..30) { my $$p=fork(); last unless defined $$p; if ($$p==0) { sleep 3; exit 0 } $$n++ } print $$n')\\\"\\necho \\\"probe=done\\\"\\n\"]\n    sysctls:\n      net.ipv4.ip_forward: \"true\"\n",
+   "inspect": {
+    "host": {
+     "IpcMode": "private",
+     "Memory": 0,
+     "NetworkMode": "sysctlipforwardquotedtruekn1d09c9_default",
+     "ShmSize": 67108864,
+     "Sysctls": {
+      "net.ipv4.ip_forward": "true"
+     },
+     "Ulimits": null
+    },
+    "state": {
+     "Error": "failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: write /proc/sys/net/ipv4/ip_forward: invalid argument: unknown",
+     "ExitCode": 128,
+     "OOMKilled": false,
+     "Status": "created"
+    }
+   },
+   "probe": {}
+  },
+  "sysctlIpForwardYes": {
+   "action": "up",
+   "config": {
+    "error": "",
+    "exit": 0,
+    "model": {
+     "sysctls": {
+      "net.ipv4.ip_forward": "yes"
+     }
+    }
+   },
+   "create": {
+    "error": "Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: write /proc/sys/net/ipv4/ip_forward: invalid argument: unknown",
+    "exit": 1
+   },
+   "file": "services:\n  s:\n    image: swift:6.0\n    pull_policy: never\n    command: [\"bash\", \"-c\", \"\\necho \\\"uid=$$(id -u)\\\"\\nlim() { awk -v n=\\\"$$2\\\" 'index($$0, n) == 1 { print $$(NF-2) \\\"/\\\" $$(NF-1) }' /proc/self/limits | sed \\\"s/^/$$1=/\\\"; }\\nlim nofile \\\"Max open files\\\"; lim nproc \\\"Max processes\\\"; lim core \\\"Max core file size\\\"\\nlim memlock \\\"Max locked memory\\\"; lim stack \\\"Max stack size\\\"; lim fsize \\\"Max file size\\\"\\ns() { if [ -r \\\"/proc/sys/$$2\\\" ]; then echo \\\"$$1=$$(tr '\\\\t' ' ' < /proc/sys/$$2)\\\"; else echo \\\"$$1=absent\\\"; fi; }\\ns somaxconn net/core/somaxconn; s portRange net/ipv4/ip_local_port_range; s ipForward net/ipv4/ip_forward\\ns keepalive net/ipv4/tcp_keepalive_time; s portStart net/ipv4/ip_unprivileged_port_start\\ns rmemMax net/core/rmem_max; s shmmax kernel/shmmax; s msgmax kernel/msgmax; s mqMsgMax fs/mqueue/msg_max\\ns swappiness vm/swappiness; s maxMapCount vm/max_map_count; s overcommit vm/overcommit_memory\\ns nrOpen fs/nr_open; s inotifyWatches fs/inotify/max_user_watches\\necho \\\"procSys=$$(grep ' /proc/sys ' /proc/mounts | awk '{print $$4}' | cut -d, -f1)\\\"\\nif (echo 2048 > /proc/sys/net/core/somaxconn) 2>/dev/null; then echo \\\"somaxconnWrite=ok\\\"; else echo \\\"somaxconnWrite=fail\\\"; fi\\necho \\\"shmSizeK=$$(df -k /dev/shm | tail -1 | awk '{print $$2}')\\\"\\necho \\\"memK=$$(awk '/MemTotal/ {print $$2}' /proc/meminfo)\\\"\\nif (ulimit -Sn 4096) 2>/dev/null; then echo \\\"raiseSoft4096=ok\\\"; else echo \\\"raiseSoft4096=fail\\\"; fi\\nif (ulimit -Hn 2000000) 2>/dev/null; then echo \\\"raiseHard=ok\\\"; else echo \\\"raiseHard=fail\\\"; fi\\nif (ulimit -Hn 1024) 2>/dev/null; then echo \\\"lowerHard=ok\\\"; else echo \\\"lowerHard=fail\\\"; fi\\nif (ulimit -Hn 8192) 2>/dev/null; then echo \\\"raiseHard8192=ok\\\"; else echo \\\"raiseHard8192=fail\\\"; fi\\nif (ulimit -n 512) 2>/dev/null; then echo \\\"lowerBoth=ok\\\"; else echo \\\"lowerBoth=fail\\\"; fi\\necho \\\"forks=$$(perl -e 'my $$n=0; for (1..30) { my $$p=fork(); last unless defined $$p; if ($$p==0) { sleep 3; exit 0 } $$n++ } print $$n')\\\"\\necho \\\"probe=done\\\"\\n\"]\n    sysctls:\n      net.ipv4.ip_forward: yes\n",
+   "inspect": {
+    "host": {
+     "IpcMode": "private",
+     "Memory": 0,
+     "NetworkMode": "sysctlipforwardyeskn1d09c9_default",
+     "ShmSize": 67108864,
+     "Sysctls": {
+      "net.ipv4.ip_forward": "yes"
+     },
+     "Ulimits": null
+    },
+    "state": {
+     "Error": "failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: write /proc/sys/net/ipv4/ip_forward: invalid argument: unknown",
+     "ExitCode": 128,
+     "OOMKilled": false,
+     "Status": "created"
+    }
+   },
+   "probe": {}
+  },
   "sysctlKeepalive": {
    "action": "up",
    "config": {
@@ -3488,6 +3631,43 @@
     "swappiness": "60",
     "uid": "0"
    }
+  },
+  "sysctlMqueueHostIpc": {
+   "action": "up",
+   "config": {
+    "error": "",
+    "exit": 0,
+    "model": {
+     "ipc": "host",
+     "sysctls": {
+      "fs.mqueue.msg_max": "100"
+     }
+    }
+   },
+   "create": {
+    "error": "Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: sysctl \"fs.mqueue.msg_max\" is not allowed in the hosts ipc namespace: unknown",
+    "exit": 1
+   },
+   "file": "services:\n  s:\n    image: swift:6.0\n    pull_policy: never\n    command: [\"bash\", \"-c\", \"\\necho \\\"uid=$$(id -u)\\\"\\nlim() { awk -v n=\\\"$$2\\\" 'index($$0, n) == 1 { print $$(NF-2) \\\"/\\\" $$(NF-1) }' /proc/self/limits | sed \\\"s/^/$$1=/\\\"; }\\nlim nofile \\\"Max open files\\\"; lim nproc \\\"Max processes\\\"; lim core \\\"Max core file size\\\"\\nlim memlock \\\"Max locked memory\\\"; lim stack \\\"Max stack size\\\"; lim fsize \\\"Max file size\\\"\\ns() { if [ -r \\\"/proc/sys/$$2\\\" ]; then echo \\\"$$1=$$(tr '\\\\t' ' ' < /proc/sys/$$2)\\\"; else echo \\\"$$1=absent\\\"; fi; }\\ns somaxconn net/core/somaxconn; s portRange net/ipv4/ip_local_port_range; s ipForward net/ipv4/ip_forward\\ns keepalive net/ipv4/tcp_keepalive_time; s portStart net/ipv4/ip_unprivileged_port_start\\ns rmemMax net/core/rmem_max; s shmmax kernel/shmmax; s msgmax kernel/msgmax; s mqMsgMax fs/mqueue/msg_max\\ns swappiness vm/swappiness; s maxMapCount vm/max_map_count; s overcommit vm/overcommit_memory\\ns nrOpen fs/nr_open; s inotifyWatches fs/inotify/max_user_watches\\necho \\\"procSys=$$(grep ' /proc/sys ' /proc/mounts | awk '{print $$4}' | cut -d, -f1)\\\"\\necho \\\"shmSizeK=$$(df -k /dev/shm | tail -1 | awk '{print $$2}')\\\"\\necho \\\"memK=$$(awk '/MemTotal/ {print $$2}' /proc/meminfo)\\\"\\nif (ulimit -Sn 4096) 2>/dev/null; then echo \\\"raiseSoft4096=ok\\\"; else echo \\\"raiseSoft4096=fail\\\"; fi\\nif (ulimit -Hn 2000000) 2>/dev/null; then echo \\\"raiseHard=ok\\\"; else echo \\\"raiseHard=fail\\\"; fi\\nif (ulimit -Hn 1024) 2>/dev/null; then echo \\\"lowerHard=ok\\\"; else echo \\\"lowerHard=fail\\\"; fi\\nif (ulimit -Hn 8192) 2>/dev/null; then echo \\\"raiseHard8192=ok\\\"; else echo \\\"raiseHard8192=fail\\\"; fi\\nif (ulimit -n 512) 2>/dev/null; then echo \\\"lowerBoth=ok\\\"; else echo \\\"lowerBoth=fail\\\"; fi\\necho \\\"forks=$$(perl -e 'my $$n=0; for (1..30) { my $$p=fork(); last unless defined $$p; if ($$p==0) { sleep 3; exit 0 } $$n++ } print $$n')\\\"\\necho \\\"probe=done\\\"\"]\n    ipc: host\n    sysctls:\n      fs.mqueue.msg_max: 100\n",
+   "inspect": {
+    "host": {
+     "IpcMode": "host",
+     "Memory": 0,
+     "NetworkMode": "sysctlmqueuehostipckn1d09c9_default",
+     "ShmSize": 67108864,
+     "Sysctls": {
+      "fs.mqueue.msg_max": "100"
+     },
+     "Ulimits": null
+    },
+    "state": {
+     "Error": "failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: sysctl \"fs.mqueue.msg_max\" is not allowed in the hosts ipc namespace: unknown",
+     "ExitCode": 128,
+     "OOMKilled": false,
+     "Status": "created"
+    }
+   },
+   "probe": {}
   },
   "sysctlMsgmax": {
    "action": "up",
@@ -4439,5 +4619,6 @@
   }
  },
  "compose": "2.32.4",
- "engine": "27.4.0"
+ "engine": "27.4.0",
+ "note": "Run 3, plus the five cases added in run 5 (sysctlIpForwardYes, sysctlIpForwardOn, sysctlIpForwardQuotedTrue, sysctlMqueueHostIpc, nprocSharedUidControl) and nprocSharedUid's stderr from run 5."
 }

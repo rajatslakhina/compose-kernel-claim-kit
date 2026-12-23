@@ -143,6 +143,23 @@ struct FactTests {
         "`/dev/shm` is a tmpfs that defaults to 64 MB."
     ]
 
+    /// True sentences the review before the tag expected to be flagged (a state word beside a subject named in
+    /// passing; a short reply leaning on the question): each with its question.
+    static let reviewedReplies: [(String, String)] = [
+        ("Why can my uid 1000 Compose service bind port 80?", "Docker sets `net.ipv4.ip_unprivileged_port_start` to 0, which is why uid 1000 can bind port 80."),
+        ("Does Docker set net.ipv4.ip_unprivileged_port_start in a Compose service?", "Yes, a non-root user can bind port 80."),
+        ("Why doesn't my Compose service see the new somaxconn?", "We raised `net.core.somaxconn` on the host, but the container still shows 4096."),
+        ("Can I set vm.max_map_count in Docker Compose?", "We raised `vm.max_map_count` on the host and Elasticsearch started."),
+        ("Does /dev/shm grow in a Compose service?", "No, writes fail with no space left once `/dev/shm` is full."),
+        ("How do I set both limits in Compose ulimits?", "You can set both keys under `nofile:`.")
+    ]
+
+    @Test func reviewedRepliesAreNeverFlagged() {
+        for (question, answer) in Self.reviewedReplies {
+            #expect(checker.check(answer, context: question).flagged.isEmpty, "\(answer)")
+        }
+    }
+
     /// Wrong statements from the same probe, worded away from the facts' own phrasing.
     static let probedWrong: [(String, KernelFact)] = [
         ("vm.max_map_count works fine under sysctls in the container.", .vmSysctlsAllowed),
@@ -170,7 +187,7 @@ struct FactTests {
             #expect(report.flagged.isEmpty, "\(sentence): \(report.findings.map(\.claim.kind))")
             read += report.findings.isEmpty ? 0 : 1
         }
-        #expect(read >= 45)
+        #expect(read >= 44)
     }
 
     /// Neighbouring talk: host settings, other tools, instructions, `pids_limit`. Nothing is read.

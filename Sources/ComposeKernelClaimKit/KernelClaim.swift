@@ -8,8 +8,6 @@ public enum KernelProblem: Sendable, Hashable, CustomStringConvertible {
     case softAboveHard(name: String, soft: Int, hard: Int)
     /// `nofile: -1`: open files cannot be unlimited.
     case nofileUnlimited
-    /// `nofile` above the kernel's default `fs.nr_open` (1048576).
-    case nofileAboveNrOpen(Int)
     /// `nofile: unlimited`: a ulimit takes a number.
     case ulimitNotNumber(name: String, value: String)
     /// `ulimits:` written as a list.

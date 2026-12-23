@@ -4,12 +4,12 @@ import Testing
 /// The reader's verdict on each compose file the oracle ran, against what Compose and the Engine did with it.
 struct ParityTests {
     /// Refused or not depending on the host's kernel (which `net.*` keys a network namespace has, whether a value is
-    /// in range): the kit stays silent.
-    static let kernelDependent: Set<String> = ["sysctlBadValue", "sysctlRmemMax", "sysctlUnknownNet"]
+    /// in range, the host's `fs.nr_open`): the kit stays silent.
+    static let kernelDependent: Set<String> = ["sysctlBadValue", "sysctlRmemMax", "sysctlUnknownNet", "nofileAboveNrOpen"]
 
     @Test func everyRefusalIsFoundAndNothingElse() throws {
         let cases = try Oracle.load()
-        #expect(cases.count == 87)
+        #expect(cases.count == 92)
         var refused = 0
         var judged = 0
         // The `...Create` twins passed `create` and failed at start: their `up -d` twin is the one judged.
@@ -20,8 +20,8 @@ struct ParityTests {
             if failed { refused += 1 }
             #expect(problems(entry.file).isEmpty != failed, "\(name): \(problems(entry.file))")
         }
-        #expect(judged == 67)
-        #expect(refused == 21)
+        #expect(judged == 70)
+        #expect(refused == 24)
     }
 
     @Test func configAndCreatePassWhatFailsAtStart() throws {
@@ -63,6 +63,7 @@ struct ParityTests {
         #expect(try probe("nprocRootLow")["forks"] == "30" && probe("nprocRootLowDropAll")["forks"] == "30")
         #expect(try probe("nprocUser")["forks"] == "3")
         #expect(cases["nprocSharedUid"]?.inspect?.state.ExitCode == 255)
+        #expect(try probe("nprocSharedUidControl")["forks"] == "8")
         // Facts 13, 17, 19-20, 22: sysctls that work, `/proc/sys`, non-root users, the port-start sysctl.
         #expect(try probe("sysctlMap")["somaxconn"] == "1024" && probe("sysctlList")["somaxconn"] == "1024")
         #expect(try probe("sysctlShmmax")["shmmax"] == "68719476736" && probe("sysctlMqueue")["mqMsgMax"] == "100")

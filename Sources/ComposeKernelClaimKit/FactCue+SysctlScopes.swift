@@ -54,12 +54,10 @@ extension FactCue {
                            "unprivileged port start"],
                 does: ["works", "work", "applies", "applied", "takes effect", "restores", "brings back",
                        "need privilege", "needs privilege", "requires root", "changes", "raises", "set", "sets",
-                       "honored", "honoured", "respected", "makes", "no difference", "only root can bind",
-                       "only root", "root can bind", "need root", "needs root", "must be root"],
+                       "honored", "honoured", "respected", "makes", "no difference"],
                 keeps: ["ignored", "ignores", "overridden", "always 0", "docker resets", "resets it",
                         "forces it to 0", "whatever you set", "regardless",
-                        "can bind", "can still bind", "still bind", "pointless", "useless",
-                        "can't bind", "cannot bind", "won't be able to bind"],
+                        "pointless", "useless"],
                 elsewhere: ["kubernetes", "host network", "network_mode: host"])
     ]
 }

@@ -55,8 +55,8 @@ extension FactCue {
                 alsoNeeds: [["per container", "per-container", "this container", "the container's",
                              "each container", "its own processes", "the container's own", "per uid", "per user",
                              "per-user", "per-uid", "every process of", "all processes of", "same uid",
-                             "same user", "other containers", "across containers", "host-wide", "the whole host",
-                             "on the host", "only that container", "only the container", "that container",
+                             "same user", "other containers", "across containers", "only that container",
+                             "only the container", "that container",
                              "the user's processes", "every process the user", "all of the user's", "the uid",
                              "that uid", "the same uid", "isolated", "scoped"]],
                 does: ["per container", "per-container", "only the container", "only its own",
@@ -64,9 +64,9 @@ extension FactCue {
                        "only processes in", "within the container", "in that container", "only that container",
                        "only counts the", "separately"],
                 keeps: ["per uid", "per user", "per-user", "per-uid", "every process", "all processes",
-                        "across containers", "shared", "shares", "other containers", "host-wide", "the whole host",
-                        "same uid", "the uid", "that uid", "the user's processes", "all of the user's",
-                        "every process the user", "on the host", "together"],
+                        "across containers", "shared", "shares", "other containers", "same uid", "the uid",
+                        "that uid", "the user's processes", "all of the user's", "every process the user",
+                        "together"],
                 elsewhere: ["root", "uid 0", "exempt", "pids_limit"])
     ]
 }

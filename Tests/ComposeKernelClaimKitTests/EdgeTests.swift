@@ -68,6 +68,12 @@ struct BranchTests {
                       context: "Docker Compose `ulimits` question") == [.statement(.nprocLimitsRoot, says: false)])
     }
 
+    @Test func anInstructionAfterALeadingCondition() {
+        #expect(Clause("If the host allows it, raise the hard limit").isInstruction)
+        #expect(!Clause("If the host allows it, the hard limit is raised").isInstruction)
+        #expect(!Clause("If the host allows it").isInstruction)
+    }
+
     @Test func aCommaInsideCodeDoesNotEndACondition() {
         let (clause, condition) = KernelClaimReader.splitCondition("If `nofile: {soft: 1, hard: 2}` is used, it works")
         #expect(clause == "it works" && condition == "If `nofile: {soft: 1, hard: 2}` is used")

@@ -8,11 +8,11 @@ enum KernelFileReader {
     static let ulimitNames: Set<String> = ["as", "core", "cpu", "data", "fsize", "locks", "memlock", "msgqueue",
                                            "nice", "nofile", "nproc", "rss", "rtprio", "rttime", "sigpending",
                                            "stack"]
-    /// The kernel's default `fs.nr_open`: `nofile` above it made the container fail to start.
-    static let nrOpen = 1_048_576
     /// IPC sysctls, in the container's own IPC namespace.
     static let ipcSysctls: Set<String> = ["kernel.msgmax", "kernel.msgmnb", "kernel.msgmni", "kernel.sem",
                                           "kernel.shmall", "kernel.shmmax", "kernel.shmmni", "kernel.shm_rmid_forced"]
+    /// A value above the host's `fs.nr_open` fails too, but the host can raise `fs.nr_open`: the kit leaves numbers
+    /// alone.
     /// UTS sysctls, in the container's own UTS namespace.
     static let utsSysctls: Set<String> = ["kernel.domainname", "kernel.hostname"]
     static let misspelled = [("ulimit", "ulimits"), ("sysctl", "sysctls"), ("shm-size", "shm_size"),
@@ -58,8 +58,6 @@ enum KernelFileReader {
         guard let softValue = Int(unquoted(soft)) else { return [.ulimitNotNumber(name: name, value: unquoted(soft))] }
         guard let hardValue = Int(unquoted(hard)) else { return [.ulimitNotNumber(name: name, value: unquoted(hard))] }
         if lower == "nofile", softValue < 0 || hardValue < 0 { return [.nofileUnlimited] }
-        let highest = max(softValue, hardValue)
-        if lower == "nofile", highest > nrOpen { return [.nofileAboveNrOpen(highest)] }
         // `-1` is unlimited, the largest value.
         if softValue != hardValue, hardValue >= 0, softValue < 0 || softValue > hardValue {
             return [.softAboveHard(name: name, soft: softValue, hard: hardValue)]
@@ -91,7 +89,8 @@ enum KernelFileReader {
                 found.append(.sysctlInHostNamespace(name: name, mode: "network_mode: host"))
             } else if hostIpc, ipcSysctls.contains(lower) || lower.hasPrefix("fs.mqueue.") {
                 found.append(.sysctlInHostNamespace(name: name, mode: "ipc: host"))
-            } else if !isQuoted(value), ["true", "false", "yes", "no", "on", "off"].contains(value.lowercased()) {
+            } else if ["true", "yes", "on"].contains(unquoted(value).lowercased()) {
+                // Measured: `true`, `"true"`, `yes` and `on` all reached the kernel as text and failed at start.
                 found.append(.booleanSysctl(name: name, value: value))
             }
         }

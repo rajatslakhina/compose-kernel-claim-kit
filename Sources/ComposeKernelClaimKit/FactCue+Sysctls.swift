@@ -10,8 +10,8 @@ extension Cue {
         + starts
     /// Saying it is refused, or that it belongs to the host.
     static let sysctlRefused = ["refused", "rejected", "refuses", "rejects", "fails", "fail", "error", "errors",
-                                "on the host", "host-wide", "host level", "host-level", "the host's", "the host",
-                                "belongs to the host", "set it on the host", "must be set on the host",
+                                "host-wide", "host level", "host-level", "belongs to the host", "set it on the host",
+                                "must be set on the host",
                                 "has to be set on the host", "be set on the host", "needs to be set on the host",
                                 "kernel-wide", "global", "system-wide", "fails to start", "invalid", "blows up",
                                 "breaks"]
@@ -19,7 +19,8 @@ extension Cue {
 
 extension Cue {
     /// Setting a sysctl on the host itself: a clause about these is about the host, not the container.
-    static let hostCommands = ["sysctl -w", "sysctl.conf", "/etc/sysctl", "sysctl.d", "sysctl -p"]
+    static let hostCommands = ["sysctl -w", "sysctl.conf", "/etc/sysctl", "sysctl.d", "sysctl -p", "on the host",
+                               "on your host", "on the docker host", "in the vm", "on the vm"]
 }
 
 extension FactCue {
@@ -64,7 +65,7 @@ extension FactCue {
                 does: Cue.sysctlApplied,
                 keeps: ["refused", "rejected", "refuses", "rejects", "fails", "fail", "error", "errors",
                         "ignored", "ignores", "host-wide", "must be set on the host", "set it on the host",
-                        "has to be set on the host", "be set on the host", "on the host",
+                        "has to be set on the host", "be set on the host",
                         "only on the host", "fails to start", "invalid", "global", "system-wide"],
                 elsewhere: ["ip_unprivileged_port_start", "unprivileged_port", "network_mode: host", "host network",
                             "host networking", "ipc: host", "host ipc", "true", "false", "boolean", "yes",
@@ -82,7 +83,8 @@ extension FactCue {
                 alsoNeeds: [["sysctl", "sysctls", "ip_forward", "net.", "kernel.", "value", "values", "sysctls:"]],
                 does: ["works", "work", "accepted", "allowed", "fine", "same as 1", "equivalent", "converted",
                        "converts", "convert", "behave the same", "the same", "becomes 1", "turns into 1", "means 1",
-                       "ok", "translated", "mapped to 1", "treated as 1", "is 1", "interchangeable"] + Cue.starts,
+                       "ok", "translated", "mapped to 1", "treated as 1", "is 1", "interchangeable", "into 1",
+                       "to 1", "just like 1", "like 1 does"] + Cue.starts,
                 keeps: ["fails", "fail", "refused", "rejected", "invalid argument", "invalid", "error", "errors",
                         "use 1", "must be 1", "needs 1", "need 1", "as a string", "literally", "reaches the kernel as",
                         "fails to start", "write 1", "use 0", "breaks", "the string"],
